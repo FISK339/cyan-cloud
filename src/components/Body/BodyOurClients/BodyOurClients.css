@@ -32,7 +32,7 @@
   width: 56px;
   height: 3px;
 
-  background: #b0004f;
+  background: var(--wine, #64312e);
 }
 
 .body-our-clients__scroll {

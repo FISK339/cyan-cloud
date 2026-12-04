@@ -6,8 +6,9 @@ import BodyContactUsInput from "./BodyContactUsInput.astro";
 import { BodyContactUsInputInfo } from "@data/body.ts";
 ---
 
-<div class="body-contact-us">
+<div class="body-contact-us" id="contact-us">
   <div class="body-contact-us-left">
+    <div class="eyebrow line">Связаться с нами</div>
     <span class="form-header">Отправьте заявку<br />на сотрудничество</span>
 
     <span class="form-subheader">
@@ -44,6 +45,8 @@ import { BodyContactUsInputInfo } from "@data/body.ts";
 
 <script>
   import { initContactUs } from "./checkboxScript.js";
+  import { initContactForm } from "./contactFormScript.js";
 
   initContactUs();
+  initContactForm();
 </script>

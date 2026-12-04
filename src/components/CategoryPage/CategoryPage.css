@@ -1,18 +1,19 @@
 .category-page {
   min-height: 65vh;
   padding: 150px 8vw 100px;
-  background: #f7f7f7;
+  background: var(--paper, #fdfbf9);
   font-family: "Roboto", sans-serif;
 }
 
 .category-page__hero { max-width: 760px; margin-bottom: 64px; }
-.category-page__eyebrow { color: #b30057; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
-.category-page h1 { margin: 16px 0; font-size: clamp(40px, 6vw, 72px); color: #151515; }
-.category-page__description { font-size: 22px; line-height: 1.5; color: #575757; }
+.category-page__eyebrow { color: var(--wine2, #7c3934); font-weight: 700; text-transform: uppercase; letter-spacing: .16em; }
+.category-page h1 { margin: 16px 0; font-size: clamp(40px, 6vw, 72px); color: var(--dark, #241b19); }
+.category-page__description { font-size: 22px; line-height: 1.5; color: var(--muted, #776f6b); }
 .category-page__cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 1200px; }
-.category-card { padding: 32px; min-height: 170px; background: #fff; border-top: 4px solid #b30057; box-shadow: 0 8px 24px rgba(0, 0, 0, .06); }
-.category-card h2 { margin: 0 0 18px; color: #151515; font-size: 24px; }
-.category-card p { margin: 0; color: #575757; line-height: 1.6; }
+.category-card { padding: 32px; min-height: 170px; background: #fff; border: 1px solid var(--line, #e8e0da); border-top: 4px solid var(--wine, #64312e); border-radius: var(--radius, 18px); box-shadow: 0 8px 24px rgba(42, 23, 20, .06); transition: transform .25s ease, box-shadow .25s ease; }
+.category-card:hover { transform: translateY(-4px); box-shadow: var(--shadow, 0 25px 65px rgba(42, 23, 20, .1)); }
+.category-card h2 { margin: 0 0 18px; color: var(--dark, #241b19); font-size: 24px; }
+.category-card p { margin: 0; color: var(--muted, #776f6b); line-height: 1.6; }
 
 @media (max-width: 760px) {
   .category-page { padding: 120px 24px 64px; }
