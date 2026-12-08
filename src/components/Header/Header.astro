@@ -27,11 +27,28 @@ import HeaderPhone from "./HeaderPhone.astro";
     </div>
     <HeaderPhone />
   </div>
+  <div class="progress" id="progress" aria-hidden="true"></div>
 </header>
 
 <script>
+  const header = document.querySelector<HTMLElement>(".header");
+  const progress = document.querySelector<HTMLElement>("#progress");
   const toggle = document.querySelector<HTMLButtonElement>(".menu-toggle");
   const navigation = document.querySelector<HTMLElement>(".navigation-wrapper");
+
+  const updateScroll = () => {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const docHeight =
+      document.documentElement.scrollHeight - window.innerHeight;
+    if (progress) {
+      progress.style.width =
+        docHeight > 0 ? `${Math.min(100, (scrollTop / docHeight) * 100)}%` : "0%";
+    }
+    header?.classList.toggle("scrolled", scrollTop > 12);
+  };
+
+  window.addEventListener("scroll", updateScroll, { passive: true });
+  updateScroll();
 
   toggle?.addEventListener("click", () => {
     const isOpen = toggle.getAttribute("aria-expanded") === "true";

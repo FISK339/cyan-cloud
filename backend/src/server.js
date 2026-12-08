@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import 'dotenv/config';
 import OpenAI from 'openai';
+import nodemailer from 'nodemailer';
 import { siteContext } from './siteContext.js';
 
 const SYSTEM_PROMPT = `
@@ -138,6 +139,74 @@ app.post('/chat', async (req, res) => {
 
         return res.status(500).json({
             error: 'Internal server error'
+        });
+    }
+});
+
+
+const CONTACT_RECIPIENT_EMAIL = 'yaroslavmouse943@gmail.com';
+const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
+const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
+const SMTP_USER = process.env.SMTP_USER;
+const SMTP_PASS = process.env.SMTP_PASS;
+
+const mailTransporter =
+    SMTP_USER && SMTP_PASS
+        ? nodemailer.createTransport({
+              host: SMTP_HOST,
+              port: SMTP_PORT,
+              secure: SMTP_PORT === 465,
+              auth: {
+                  user: SMTP_USER,
+                  pass: SMTP_PASS
+              }
+          })
+        : null;
+
+// Заявка с формы обратной связи
+app.post('/contact', async (req, res) => {
+    try {
+        const { name, email } = req.body ?? {};
+
+        if (typeof name !== 'string' || !name.trim()) {
+            return res.status(400).json({
+                error: 'Name is required'
+            });
+        }
+
+        if (typeof email !== 'string' || !email.trim()) {
+            return res.status(400).json({
+                error: 'Email is required'
+            });
+        }
+
+        if (!mailTransporter) {
+            return res.status(500).json({
+                error: 'SMTP is not configured on the server'
+            });
+        }
+
+        const trimmedName = name.trim();
+        const trimmedEmail = email.trim();
+
+        await mailTransporter.sendMail({
+            from: `"СитиЛифтСервис" <${SMTP_USER}>`,
+            to: CONTACT_RECIPIENT_EMAIL,
+            replyTo: trimmedEmail,
+            subject: `Новая заявка с сайта от ${trimmedName}`,
+            text: `Имя: ${trimmedName}\nEmail: ${trimmedEmail}`,
+            html: `<p><strong>Имя:</strong> ${trimmedName}</p><p><strong>Email:</strong> ${trimmedEmail}</p>`
+        });
+
+        return res.json({
+            status: 'ok',
+            message: 'Email sent successfully'
+        });
+    } catch (error) {
+        console.error('CONTACT EMAIL ERROR:', error);
+
+        return res.status(500).json({
+            error: 'Failed to send email'
         });
     }
 });

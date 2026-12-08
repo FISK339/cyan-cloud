@@ -58,8 +58,8 @@ export const BodyServicesImages = [
 ];
 
 export const BodyContactUsInputInfo = [
-  { label: "Ваше имя", type: "text" },
-  { label: "Ваш email", type: "email" },
+  { label: "Ваше имя", name: "name", type: "text" },
+  { label: "Ваш email", name: "email", type: "email" },
 ];
 
 export const BodyAIAssistantMessageInfo = [
