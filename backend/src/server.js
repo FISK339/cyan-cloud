@@ -71,7 +71,17 @@ app.get('/', (req, res) => {
 
 
 // Чат
+// Чат со Streaming
 app.post('/chat', async (req, res) => {
+    const controller = new AbortController();
+
+    // Если клиент отключился, прекращаем генерацию
+    res.on('close', () => {
+        if (!res.writableEnded) {
+            controller.abort();
+        }
+    });
+
     try {
         const { message, history = [] } = req.body ?? {};
 
@@ -108,34 +118,78 @@ app.post('/chat', async (req, res) => {
             }
         ];
 
-        console.log('User:', message.trim());
+        // Настраиваем SSE
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.flushHeaders();
 
-        console.log('INPUT TO YANDEX:');
-        console.dir(input, { depth: null });
+        // Отправка события клиенту
+        const sendEvent = (event, data) => {
+            if (!res.destroyed) {
+                res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+            }
+        };
 
-        const response = await client.responses.create({
+        console.log('New chat message:', message.trim());
+
+        const stream = await client.responses.create({
             model: `gpt://${YANDEX_CLOUD_FOLDER}/${YANDEX_CLOUD_MODEL}`,
             instructions: SYSTEM_PROMPT,
             input,
             temperature: 0.3,
-            max_output_tokens: 1500
+            max_output_tokens: 1500,
+            stream: true
+        }, {
+            signal: controller.signal
         });
 
-        const reply = response.output_text;
+        let reply = '';
 
-        if (typeof reply !== 'string' || !reply.trim()) {
+        for await (const event of stream) {
+            if (event.type === 'response.output_text.delta') {
+                reply += event.delta;
+
+                sendEvent('delta', {
+                    text: event.delta
+                });
+            }
+
+            if (event.type === 'response.failed' || event.type === 'error') {
+                throw new Error(
+                    event.error?.message ||
+                    event.response?.error?.message ||
+                    'YandexGPT generation failed'
+                );
+            }
+        }
+
+        if (!reply.trim()) {
             throw new Error('YandexGPT returned an empty response');
         }
 
-        console.log('AI:', reply);
-
-        // ОТПРАВЛЯЕМ ОТВЕТ ТОЛЬКО ОДИН РАЗ
-        return res.json({
+        sendEvent('done', {
             reply: reply.trim()
         });
 
+        return res.end();
+
     } catch (error) {
-        console.error('AI ERROR:', error);
+        if (controller.signal.aborted || res.destroyed) {
+            return;
+        }
+
+        console.error('AI STREAM ERROR:', error);
+
+        if (res.headersSent) {
+            res.write(
+                `event: error\ndata: ${JSON.stringify({
+                    message: 'Не удалось получить ответ от AI.'
+                })}\n\n`
+            );
+
+            return res.end();
+        }
 
         return res.status(500).json({
             error: 'Internal server error'

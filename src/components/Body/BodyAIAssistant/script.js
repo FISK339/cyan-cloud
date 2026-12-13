@@ -1,3 +1,4 @@
+
 export async function initAIAssistantMainButton() {
   const button = document.querySelector("[data-ai-assistant-open]");
   const chat = document.querySelector("[data-ai-assistant-chat]");
@@ -6,7 +7,6 @@ export async function initAIAssistantMainButton() {
   const input = form?.querySelector("input");
   const messages = chat?.querySelector("[data-ai-assistant-messages]");
 
-  // История текущего диалога
   const history = [];
 
   if (!chat || !closeButton || !form || !input || !messages) return;
@@ -35,13 +35,8 @@ export async function initAIAssistantMainButton() {
 
   setOpen(false);
 
-  // Открытие / закрытие чата
   button?.addEventListener("click", () => {
-    if (chat.hidden) {
-      setOpen(true);
-    } else {
-      setOpen(false);
-    }
+    setOpen(chat.hidden);
   });
 
   window.addEventListener("ai-assistant:open", () => setOpen(true));
@@ -62,69 +57,140 @@ export async function initAIAssistantMainButton() {
 
     if (!text) return;
 
-    // Показываем сообщение пользователя
-    const message = document.createElement("p");
+    // Сообщение пользователя
+    const userMessage = document.createElement("p");
 
-    message.className = "ai-assistant-chat-message";
-    message.textContent = text;
+    userMessage.className = "ai-assistant-chat-message";
+    userMessage.textContent = text;
 
-    messages.append(message);
+    messages.append(userMessage);
 
     input.value = "";
-    messages.scrollTop = messages.scrollHeight;
 
-    // Сохраняем сообщение пользователя в историю
     history.push({
       role: "user",
       content: text
     });
 
+    // Пустой блок для постепенного появления ответа
+    const reply = document.createElement("p");
+
+    reply.className =
+      "ai-assistant-chat-message ai-assistant-chat-message--reply";
+
+    messages.append(reply);
+    messages.scrollTop = messages.scrollHeight;
+
     try {
-      // Отправляем сообщение на наш backend
-      const response = await fetch("https://clifts-backend.onrender.com/chat", { 
-        method: "POST",
+      const response = await fetch(
+        "https://clifts-backend.onrender.com/chat",
+        {
+          method: "POST",
 
-        headers: {
-          "Content-Type": "application/json"
-        },
+          headers: {
+            "Content-Type": "application/json"
+          },
 
-        body: JSON.stringify({
-          message: text,
-
-          // Передаём предыдущую историю,
-          // но не текущее сообщение второй раз
-          history: history.slice(0, -1)
-        })
-      });
-
-      const data = await response.json();
+          body: JSON.stringify({
+            message: text,
+            history: history.slice(0, -1)
+          })
+        }
+      );
 
       if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+
         throw new Error(data.error || "Chat request failed");
       }
 
-      // Показываем ответ AI
-      const reply = document.createElement("p");
+      if (!response.body) {
+        throw new Error("Streaming is not supported by this browser");
+      }
 
-      reply.className =
-        "ai-assistant-chat-message ai-assistant-chat-message--reply";
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
 
-      reply.textContent = data.reply;
+      let buffer = "";
+      let streamedReply = "";
+      let streamFinished = false;
 
-      messages.append(reply);
+      // Обработка одного SSE-события
+      const processEvent = (rawEvent) => {
+        const lines = rawEvent.split(/\r?\n/);
 
-      // Сохраняем ответ AI в историю
+        let eventName = "message";
+        const dataLines = [];
+
+        for (const line of lines) {
+          if (line.startsWith("event:")) {
+            eventName = line.slice(6).trim();
+          }
+
+          if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trim());
+          }
+        }
+
+        if (!dataLines.length) return;
+
+        const data = JSON.parse(dataLines.join("\n"));
+
+        if (eventName === "delta") {
+          streamedReply += data.text;
+          reply.textContent = streamedReply;
+
+          messages.scrollTop = messages.scrollHeight;
+        }
+
+        if (eventName === "done") {
+          streamFinished = true;
+        }
+
+        if (eventName === "error") {
+          throw new Error(data.message || "Streaming failed");
+        }
+      };
+
+      // Читаем поток по мере поступления данных
+      while (true) {
+        const { value, done } = await reader.read();
+
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        const events = buffer.split(/\r?\n\r?\n/);
+
+        buffer = events.pop() ?? "";
+
+        for (const rawEvent of events) {
+          processEvent(rawEvent);
+        }
+      }
+
+      // Обрабатываем оставшиеся данные
+      buffer += decoder.decode();
+
+      if (buffer.trim()) {
+        processEvent(buffer);
+      }
+
+      if (!streamFinished) {
+        throw new Error("Stream ended unexpectedly");
+      }
+
+      // Сохраняем завершённый ответ в историю
       history.push({
         role: "assistant",
-        content: data.reply
+        content: streamedReply
       });
-
-      messages.scrollTop = messages.scrollHeight;
 
     } catch (error) {
       console.error("AI assistant request failed:", error);
 
-      // Показываем ошибку пользователю
+      reply.remove();
+
       const errorMessage = document.createElement("p");
 
       errorMessage.className =
@@ -134,10 +200,8 @@ export async function initAIAssistantMainButton() {
         "Не удалось получить ответ. Попробуйте ещё раз.";
 
       messages.append(errorMessage);
-
-      messages.scrollTop = messages.scrollHeight;
     }
+
+    messages.scrollTop = messages.scrollHeight;
   });
 }
-
-
